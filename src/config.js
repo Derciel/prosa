@@ -12,6 +12,9 @@ const defaults = {
     quietMode: false,
     blurMessages: false,
     blurList: false,
+    blurPreview: false,
+    keepListPosition: false,
+    chatBackground: '',
     blurNames: false,
     blurPhotos: false,
     blurComposer: false,
@@ -46,7 +49,6 @@ function file() {
 
 function load() {
     try {
-        // Editors such as Notepad save a BOM at the start of the file, which JSON.parse rejects
         const data = JSON.parse(fs.readFileSync(file(), 'utf-8').replace(/^﻿/, ''));
         settings = Object.assign({}, defaults, data);
         log.info('Configuração carregada');
@@ -64,7 +66,6 @@ function write() {
         if (win && !win.isDestroyed()) {
             settings.maximized = win.isMaximized();
         }
-        // Temp file + rename: a crash in the middle of the write can never leave a broken settings.json
         fs.writeFileSync(file() + '.tmp', JSON.stringify(settings), 'utf-8');
         fs.renameSync(file() + '.tmp', file());
     } catch (e) {
@@ -84,7 +85,6 @@ function all() {
     return Object.assign({}, settings);
 }
 
-// Debounced save, used for things that change often (window position and size)
 function saveSoon() {
     if (saveTimer) {
         clearTimeout(saveTimer);

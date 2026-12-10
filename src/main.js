@@ -19,50 +19,138 @@ const UI_DIR = path.join(__dirname, 'ui');
 const UI_URL = pathToFileURL(UI_DIR).href;
 const ASSETS_DIR = path.join(__dirname, 'assets');
 
-// ---------------------------------------------------------------------------------------------
-// Page styles. Messages and chat list are blurred and come back into focus under the mouse.
-// ---------------------------------------------------------------------------------------------
-// Each message is matched by its long-standing markers (message-in/out classes and the data-id attribute),
-// and nested matches are skipped so a message is never blurred twice.
 const MSG = ':is(.message-in, .message-out, [data-id])';
 const BLUR_MESSAGES_CSS =
     '#main ' + MSG + ':not(' + MSG + ' ' + MSG + ') { filter: blur(7px); transition: filter .12s ease; }' +
     '#main [role="row"]:hover ' + MSG + ':not(' + MSG + ' ' + MSG + '),' +
     '#main ' + MSG + ':not(' + MSG + ' ' + MSG + '):hover { filter: none; }';
 
-// The chat list lives in #pane-side, but the Archived screen is a separate drawer outside it.
 const ROW = ':is([role="listitem"], [role="row"])';
 const LIST = ':is(#pane-side, [data-testid="archived-drawer"]) ';
 const BLUR_LIST_CSS =
     LIST + ROW + ':not(' + ROW + ' ' + ROW + ') { filter: blur(6px); transition: filter .12s ease; }' +
     LIST + ROW + ':not(' + ROW + ' ' + ROW + '):hover { filter: none; }';
 
-// Contact names: the chat title spans carry the name in their title attribute. Hovering the row (or the
-// conversation header) brings them back.
 const NAMES = '#pane-side span[title], #main header span[title], #main header [data-testid="conversation-info-header-chat-title"]';
 const BLUR_NAMES_CSS =
     NAMES + ' { filter: blur(5px); transition: filter .12s ease; }' +
     '#pane-side ' + ROW + ':hover span[title], #main header:hover span[title],' +
     '#main header:hover [data-testid="conversation-info-header-chat-title"] { filter: none; }';
 
-// Contact photos. Emoji images are left alone (they are images too, but they are text to the reader).
 const PHOTO = 'img:not([data-plain-text]):not(.emoji)';
 const BLUR_PHOTOS_CSS =
     '#pane-side ' + PHOTO + ', #main header ' + PHOTO + ', img[src*="pps.whatsapp.net"] { filter: blur(6px); transition: filter .12s ease; }' +
     '#pane-side ' + ROW + ':hover ' + PHOTO + ', #main header:hover ' + PHOTO + ', img[src*="pps.whatsapp.net"]:hover { filter: none; }';
 
-// The typing field comes back while the mouse is over it or it has the cursor
 const COMPOSER = '#main footer :is([contenteditable="true"], [role="textbox"])';
 const BLUR_COMPOSER_CSS =
     COMPOSER + ' { filter: blur(5px); transition: filter .12s ease; }' +
     '#main footer:hover :is([contenteditable="true"], [role="textbox"]),' +
     '#main footer:focus-within :is([contenteditable="true"], [role="textbox"]) { filter: none; }';
 
-// Blur everything while Prosa is not the focused window. main.js flips the data-prosa-away attribute.
 const BLUR_AWAY_CSS = 'html[data-prosa-away] #app { filter: blur(16px); transition: filter .15s ease; }';
 
-// Round button on the WhatsApp sidebar that opens the bonus settings. It is placed with fixed positioning
-// above the avatar so it does not depend on WhatsApp's own markup, and hidden when the window is narrow.
+const PREVIEW = ':is([data-testid="cell-frame-secondary"], [role="gridcell"][aria-colindex="2"] > div:nth-child(2))';
+const PREVIEW_ONCE = PREVIEW + ':not(' + PREVIEW + ' ' + PREVIEW + ')';
+const BLUR_PREVIEW_CSS =
+    LIST + PREVIEW_ONCE + ' { filter: blur(5px); transition: filter .12s ease; }' +
+    LIST + ROW + ':hover ' + PREVIEW_ONCE + ' { filter: none; }';
+
+const WALLPAPER = '#main [data-asset-chat-background-dark], #main [data-asset-chat-background-light]';
+const WALLPAPER_FALLBACK = '#main [data-testid="conversation-panel-wrapper"] > div:first-child';
+const IMAGE_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif' };
+const IMAGE_LIMIT = 4 * 1024 * 1024;
+
+function chatBackgroundCss(dataUrl) {
+    var picture = 'background-image: url("' + dataUrl + '") !important; background-size: cover !important;' +
+        ' background-position: center !important; background-repeat: no-repeat !important;';
+    return WALLPAPER + ' { ' + picture + ' opacity: 1 !important; }' + WALLPAPER_FALLBACK + ' { ' + picture + ' }';
+}
+
+function readImage(file) {
+    if (!file) {
+        return '';
+    }
+    try {
+        var type = IMAGE_TYPES[path.extname(file).toLowerCase()];
+        if (!type || fs.statSync(file).size > IMAGE_LIMIT) {
+            log.warn('Imagem de fundo ignorada: formato não aceito ou maior que 4 MB');
+            return '';
+        }
+        return 'data:' + type + ';base64,' + fs.readFileSync(file).toString('base64');
+    } catch (e) {
+        log.warn('Não foi possível ler a imagem de fundo: ' + e);
+        return '';
+    }
+}
+
+function keepListPosition(enabled) {
+    if (!window.__prosaKeep) {
+        window.__prosaKeep = { on: false };
+        var hold = function () {
+            var list = document.getElementById('pane-side');
+            if (!window.__prosaKeep.on || !list || list.scrollTop === 0) { return; }
+            var top = list.scrollTop;
+            [60, 200, 500].forEach(function (delay) {
+                setTimeout(function () { list.scrollTop = top; }, delay);
+            });
+        };
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' && !e.shiftKey && e.target.closest && e.target.closest('#main footer')) { hold(); }
+        }, true);
+        document.addEventListener('click', function (e) {
+            var send = '#main footer [data-icon="send"], #main footer button[aria-label="Enviar"], #main footer button[aria-label="Send"]';
+            if (e.target.closest && e.target.closest(send)) { hold(); }
+        }, true);
+    }
+    window.__prosaKeep.on = enabled;
+}
+
+function inspectPage(selectors) {
+    var lines = [];
+    Object.keys(selectors).forEach(function (name) {
+        var found;
+        try { found = document.querySelectorAll(selectors[name]).length; } catch (e) { found = 'erro'; }
+        lines.push(name + ': ' + found);
+    });
+    function describe(el, depth, max) {
+        var text = el.tagName.toLowerCase();
+        ['role', 'data-testid', 'aria-colindex'].forEach(function (name) {
+            var value = el.getAttribute(name);
+            if (value) { text += '[' + name + '=' + value.replace(/\d{4,}/g, 'N') + ']'; }
+        });
+        var others = el.getAttributeNames().filter(function (name) {
+            return /^(data-|aria-|title$|draggable$|dir$)/.test(name) && name !== 'data-testid' && name !== 'aria-colindex';
+        });
+        if (others.length) { text += '{' + others.join(',') + '}'; }
+        lines.push(new Array(depth + 1).join('  ') + text);
+        if (depth < max) {
+            Array.prototype.slice.call(el.children, 0, 6).forEach(function (child) { describe(child, depth + 1, max); });
+        }
+    }
+    [['linha da lista', '#pane-side [role="listitem"], #pane-side [role="row"]', 7], ['cabecalho', '#main header', 6],
+        ['rodape', '#main footer', 5], ['conversa', '#main', 4]].forEach(function (part) {
+        var el = document.querySelector(part[1]);
+        lines.push('', '== ' + part[0] + (el ? '' : ': nao encontrado'));
+        if (el) { describe(el, 0, part[2]); }
+    });
+    return lines.join('\n');
+}
+
+function diagnosticSelectors() {
+    return {
+        mensagens: '#main ' + MSG,
+        lista: '#pane-side ' + ROW,
+        previa: '#pane-side ' + PREVIEW,
+        nomes: NAMES,
+        fotos: '#pane-side ' + PHOTO + ', #main header ' + PHOTO,
+        digitacao: COMPOSER,
+        fundo: WALLPAPER,
+        fundoReserva: WALLPAPER_FALLBACK,
+        botao: '#prosa-bonus-button'
+    };
+}
+
 const BONUS_BUTTON_CSS =
     '#prosa-bonus-button { position: fixed; left: 14px; bottom: 112px; z-index: 50; display: flex; align-items: center;' +
     ' justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; cursor: pointer;' +
@@ -74,8 +162,6 @@ const BONUS_BUTTON_CSS =
     ' stroke-linecap: round; stroke-linejoin: round; }' +
     '@media (max-width: 700px) { #prosa-bonus-button { display: none; } }';
 
-// These two run inside the WhatsApp page (they are sent as source text), so they only use plain DOM APIs,
-// and build the button with createElementNS because the page may enforce Trusted Types.
 function injectBonusButton(title) {
     var SVG = 'http://www.w3.org/2000/svg';
     window.__prosaBonusTitle = title;
@@ -103,7 +189,6 @@ function injectBonusButton(title) {
         btn.setAttribute('aria-label', window.__prosaBonusTitle);
     }
     build();
-    // WhatsApp re-renders its tree now and then: put the button back if it was taken out
     if (!window.__prosaBonusObserver) {
         window.__prosaBonusObserver = new MutationObserver(function () {
             if (!document.getElementById('prosa-bonus-button')) { build(); }
@@ -124,9 +209,6 @@ function removeBonusButton() {
 const ZOOM = { small: 0.9, normal: 1, medium: 1.1, large: 1.25 };
 const SOURCE_URL = 'https://github.com/Derciel/prosa';
 
-// ---------------------------------------------------------------------------------------------
-// State
-// ---------------------------------------------------------------------------------------------
 let mainWindow = null;
 let lockWindow = null;
 let settingsWindow = null;
@@ -176,7 +258,6 @@ function openExternalSafe(url) {
     log.warn('URL externa bloqueada: ' + url);
 }
 
-// IPC from the local pages is only accepted from our own ui/ folder
 function fromOurUi(event) {
     var url = event.senderFrame ? event.senderFrame.url : '';
     return url.startsWith(UI_URL);
@@ -186,16 +267,11 @@ function applyLanguage() {
     i18n.setLanguage(i18n.resolveLanguage(config.get('language'), app.getLocale()));
 }
 
-// The real Chromium user agent, without the "Electron/x" and app tokens that make WhatsApp Web
-// treat the app as an unsupported browser. It always matches the Chromium version that is running.
 function buildUserAgent() {
     var tokens = new RegExp('\\s(?:Electron|' + app.getName().replace(/[^\w]/g, '') + ')\\/\\S+', 'gi');
     return session.defaultSession.getUserAgent().replace(tokens, '');
 }
 
-// ---------------------------------------------------------------------------------------------
-// Main window
-// ---------------------------------------------------------------------------------------------
 function isPositionVisible(x, y, width) {
     if (typeof x !== 'number' || typeof y !== 'number') {
         return false;
@@ -232,7 +308,6 @@ async function applyPageStyles(reset) {
         return;
     }
     var wc = mainWindow.webContents;
-    // CSS inserted before a navigation is gone afterwards, so after a load the old keys are void
     if (!reset) {
         for (var i = 0; i < pageStyleKeys.length; i++) {
             try { await wc.removeInsertedCSS(pageStyleKeys[i]); } catch (e) {}
@@ -243,6 +318,7 @@ async function applyPageStyles(reset) {
         var wanted = [
             ['blurMessages', BLUR_MESSAGES_CSS],
             ['blurList', BLUR_LIST_CSS],
+            ['blurPreview', BLUR_PREVIEW_CSS],
             ['blurNames', BLUR_NAMES_CSS],
             ['blurPhotos', BLUR_PHOTOS_CSS],
             ['blurComposer', BLUR_COMPOSER_CSS],
@@ -254,6 +330,11 @@ async function applyPageStyles(reset) {
                 pageStyleKeys.push(await wc.insertCSS(wanted[j][1]));
             }
         }
+        var background = readImage(config.get('chatBackground'));
+        if (background) {
+            pageStyleKeys.push(await wc.insertCSS(chatBackgroundCss(background)));
+        }
+        await wc.executeJavaScript('(' + keepListPosition.toString() + ')(' + (config.get('keepListPosition') === true) + ')');
         await applyBonusButton();
         await syncAway();
     } catch (e) {
@@ -261,7 +342,6 @@ async function applyPageStyles(reset) {
     }
 }
 
-// Puts the sidebar button into the page, or takes it out when it is turned off
 function applyBonusButton() {
     if (!alive(mainWindow)) {
         return Promise.resolve();
@@ -274,7 +354,6 @@ function applyBonusButton() {
     });
 }
 
-// "Blur when Prosa loses focus": the CSS reacts to an attribute on <html> that follows the window focus
 function syncAway() {
     if (!alive(mainWindow)) {
         return Promise.resolve();
@@ -358,12 +437,10 @@ function createMainWindow() {
     wc.on('dom-ready', onDomReady);
     wc.on('did-finish-load', function () {
         if (pendingGroupLink) {
-            // Only once: a later reload must not open the same invite again
             openGroupLink(pendingGroupLink);
             pendingGroupLink = null;
         }
     });
-    // Offline at startup (or a dropped connection): try again instead of staying on the error page
     wc.on('did-fail-load', function (event, code, description, url, isMainFrame) {
         if (isMainFrame && code !== -3) {
             log.warn('Falha ao carregar o WhatsApp Web (' + description + '), tentando de novo em 5 s');
@@ -383,7 +460,6 @@ function createMainWindow() {
 
     mainWindow.on('page-title-updated', function (event, title) { updateBadge(title); });
 
-    // Shown when there is something to paint instead of an empty white frame; the timer is a safety net
     var showInitial = function () {
         if (!alive(mainWindow) || mainWindow.isVisible()) {
             return;
@@ -400,7 +476,6 @@ function createMainWindow() {
     setTimeout(showInitial, 5000);
 
     var saveBounds = function () {
-        // A minimized window reports bogus bounds on Windows
         if (mainWindow.isMinimized() || mainWindow.isFullScreen()) {
             return;
         }
@@ -446,7 +521,6 @@ function openGroupLink(link) {
         return;
     }
     log.info('Abrindo link de grupo');
-    // The link is JSON-encoded and has already been matched against a strict pattern
     mainWindow.webContents.executeJavaScript(
         '(function (link) {' +
             'var el = document.createElement("a");' +
@@ -495,17 +569,12 @@ function onContextMenu(event, params) {
     }
 }
 
-// ---------------------------------------------------------------------------------------------
-// Session: user agent, permissions, proxy
-// ---------------------------------------------------------------------------------------------
 function setupSession() {
     var ses = session.defaultSession;
     userAgent = buildUserAgent();
     ses.setUserAgent(userAgent);
     log.info('User agent: ' + userAgent);
 
-    // Notifications are denied while in quiet mode or while the app is locked. Everything else is only
-    // granted to WhatsApp itself, never to another site that might get loaded.
     var allowed = function (permission, origin) {
         if (!isWhatsAppHost(origin)) {
             return false;
@@ -545,9 +614,6 @@ function applyProxy() {
     return ses.setProxy({ mode: 'system' }).catch(function () {});
 }
 
-// ---------------------------------------------------------------------------------------------
-// Tray
-// ---------------------------------------------------------------------------------------------
 function trayImage() {
     return nativeImage.createFromPath(path.join(ASSETS_DIR, hasUnread ? 'tray-unread.png' : 'tray.png'));
 }
@@ -597,9 +663,6 @@ function destroyTray() {
     }
 }
 
-// ---------------------------------------------------------------------------------------------
-// Lock
-// ---------------------------------------------------------------------------------------------
 function lockConfigured() {
     return config.get('lockEnabled') === true && !!config.get('lockHash');
 }
@@ -610,7 +673,6 @@ function fitLockWindow() {
     }
 }
 
-// The lock window only exists on screen while the main window does
 function syncLockWindow() {
     if (!locked || !alive(lockWindow) || !alive(mainWindow)) {
         return;
@@ -634,7 +696,6 @@ function lockApp() {
     throttle.reset();
     if (alive(settingsWindow)) { settingsWindow.destroy(); }
 
-    // Taskbar thumbnails, screenshots and screen sharing show a black window while locked
     mainWindow.setContentProtection(true);
 
     lockWindow = new BrowserWindow({
@@ -663,7 +724,6 @@ function lockApp() {
         }
     });
     lockWindow.on('blur', function () {
-        // Focus always comes back to the prompt while locked
         if (locked && alive(lockWindow) && alive(mainWindow) && mainWindow.isVisible() && !mainWindow.isMinimized()) {
             lockWindow.focus();
         }
@@ -688,7 +748,6 @@ function unlockApp() {
         mainWindow.focus();
     }
     log.info('Prosa desbloqueado');
-    // An update that finished downloading while locked is offered now
     if (pendingRestartPrompt) {
         var version = pendingRestartPrompt;
         pendingRestartPrompt = '';
@@ -720,7 +779,6 @@ ipcMain.handle('lock:unlock', function (event, attempt) {
     return after > 0 ? { ok: false, error: 'err.wait', vars: { s: after } } : { ok: false, error: 'err.pwWrong' };
 });
 
-// Forgot the password: the only way back is to erase the local data, which also logs WhatsApp out
 ipcMain.handle('lock:forgot', async function (event) {
     if (!fromOurUi(event) || !locked) {
         return { ok: false };
@@ -756,9 +814,6 @@ function startIdleWatcher() {
     });
 }
 
-// ---------------------------------------------------------------------------------------------
-// Settings and About windows
-// ---------------------------------------------------------------------------------------------
 function openUiWindow(file, options, hash) {
     var win = new BrowserWindow(Object.assign({
         show: false,
@@ -784,7 +839,6 @@ function openUiWindow(file, options, hash) {
 
 var SETTINGS_TABS = ['general', 'appearance', 'privacy', 'bonus', 'advanced', 'about'];
 
-// One window with a side menu holds everything: tab is one of SETTINGS_TABS
 function openSettings(tab) {
     if (locked) {
         return;
@@ -809,7 +863,7 @@ function openSettings(tab) {
     settingsWindow.on('closed', function () { settingsWindow = null; });
 }
 
-var BOOLEAN_KEYS = ['blurMessages', 'blurList', 'blurNames', 'blurPhotos', 'blurComposer', 'blurOnBlur', 'bonusButton',
+var BOOLEAN_KEYS = ['blurMessages', 'blurList', 'blurPreview', 'keepListPosition', 'blurNames', 'blurPhotos', 'blurComposer', 'blurOnBlur', 'bonusButton',
     'quietMode', 'lockEnabled', 'lockOnHide', 'trayIcon', 'startMinimized', 'autostart', 'autoHideMenuBar',
     'disableGpu', 'globalShortcut', 'useProxy'];
 var PROXY_RE = /^[A-Za-z0-9._\-:\[\]@]{0,200}$/;
@@ -828,7 +882,6 @@ ipcMain.on('ui:open-source', function (event) {
     }
 });
 
-// The button on the WhatsApp sidebar. Only the main window, showing WhatsApp, may ask for it.
 ipcMain.on('bonus:open', function (event) {
     var fromMain = alive(mainWindow) && event.sender === mainWindow.webContents;
     var url = event.senderFrame ? event.senderFrame.url : '';
@@ -837,7 +890,6 @@ ipcMain.on('bonus:open', function (event) {
     }
 });
 
-// Update panel: the window asks for the state, starts a check, or installs a downloaded version
 ipcMain.handle('update:get', function (event) {
     return fromOurUi(event) ? updates.getState() : {};
 });
@@ -890,6 +942,35 @@ ipcMain.handle('settings:pick-css', async function (event) {
     return result.canceled || result.filePaths.length === 0 ? null : result.filePaths[0];
 });
 
+ipcMain.handle('settings:pick-image', async function (event) {
+    if (!fromOurUi(event) || locked) {
+        return null;
+    }
+    var result = await dialog.showOpenDialog(settingsWindow, {
+        properties: ['openFile'],
+        filters: [{ name: 'Imagem', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }]
+    });
+    if (result.canceled || result.filePaths.length === 0) {
+        return null;
+    }
+    return readImage(result.filePaths[0]) ? { path: result.filePaths[0] } : { error: true };
+});
+
+ipcMain.handle('settings:diagnostic', async function (event) {
+    if (!fromOurUi(event) || locked || !alive(mainWindow)) {
+        return false;
+    }
+    try {
+        var report = await mainWindow.webContents.executeJavaScript(
+            '(' + inspectPage.toString() + ')(' + JSON.stringify(diagnosticSelectors()) + ')');
+        clipboard.writeText('Prosa ' + app.getVersion() + ' - diagnostico (sem nomes, textos ou numeros)\n\n' + report);
+        return true;
+    } catch (e) {
+        log.warn('Diagnóstico falhou: ' + e);
+        return false;
+    }
+});
+
 ipcMain.handle('settings:save', function (event, payload) {
     if (!fromOurUi(event) || locked || !payload || typeof payload.values !== 'object') {
         return { ok: false, error: 'err.generic' };
@@ -897,7 +978,6 @@ ipcMain.handle('settings:save', function (event, payload) {
     var v = payload.values;
     var lock = payload.lock || {};
 
-    // Validate everything that comes from the page
     var clean = {};
     for (var i = 0; i < BOOLEAN_KEYS.length; i++) {
         clean[BOOLEAN_KEYS[i]] = v[BOOLEAN_KEYS[i]] === true;
@@ -906,6 +986,8 @@ ipcMain.handle('settings:save', function (event, payload) {
     clean.language = (v.language === 'pt-BR' || v.language === 'en') ? v.language : 'auto';
     clean.lockAfterMinutes = [0, 1, 5, 15, 30, 60].indexOf(v.lockAfterMinutes) >= 0 ? v.lockAfterMinutes : 0;
     clean.customCss = (typeof v.customCss === 'string' && v.customCss.length < 600) ? v.customCss : '';
+    clean.chatBackground = (typeof v.chatBackground === 'string' && v.chatBackground.length < 600 &&
+        IMAGE_TYPES[path.extname(v.chatBackground).toLowerCase()]) ? v.chatBackground : '';
     if (typeof v.httpProxy !== 'string' || typeof v.httpsProxy !== 'string' ||
         !PROXY_RE.test(v.httpProxy) || !PROXY_RE.test(v.httpsProxy)) {
         return { ok: false, error: 'err.generic' };
@@ -913,7 +995,6 @@ ipcMain.handle('settings:save', function (event, payload) {
     clean.httpProxy = v.httpProxy;
     clean.httpsProxy = v.httpsProxy;
 
-    // Lock rules: a password is needed to turn it on, and the current one to change or remove it
     var hadPassword = !!config.get('lockHash');
     var newHash = null;
     var wait = throttle.waitSeconds();
@@ -969,7 +1050,6 @@ ipcMain.handle('settings:save', function (event, payload) {
     return { ok: true };
 });
 
-// Everything that can change while the app is running is applied right away
 function applySettings(reloadNeeded) {
     applyLanguage();
     buildMenu();
@@ -991,7 +1071,6 @@ function applySettings(reloadNeeded) {
 }
 
 function applyAutostart() {
-    // In development this would register the bare Electron executable as a startup program
     if (app.isPackaged) {
         app.setLoginItemSettings({ openAtLogin: config.get('autostart') === true });
     }
@@ -1007,15 +1086,10 @@ function registerGlobalShortcut() {
     }
 }
 
-// ---------------------------------------------------------------------------------------------
-// Menu
-// ---------------------------------------------------------------------------------------------
 function changeAudioRate(delta) {
     if (!alive(mainWindow) || locked) {
         return;
     }
-    // Runs inside the page, the only place where the <audio> elements WhatsApp Web uses can be reached.
-    // The rate is kept within what the browser accepts and also applied to voice messages played later.
     mainWindow.webContents.executeJavaScript(
         '(function () {' +
             'var rate = Math.round(((window.audioRate || 1) + (' + delta + ')) * 10) / 10;' +
@@ -1039,7 +1113,6 @@ function buildMenu() {
                 { label: t('menu.settings'), accelerator: 'CmdOrCtrl+,', click: function () { openSettings('general'); } },
                 { label: t('menu.bonus'), accelerator: 'CmdOrCtrl+Shift+B', click: function () { openSettings('bonus'); } },
                 {
-                    // The result shows in the updates page, which opens right away so there is always feedback
                     label: t('menu.checkUpdates'),
                     click: function () {
                         if (locked) { return; }
@@ -1119,11 +1192,6 @@ function buildMenu() {
     Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
-// ---------------------------------------------------------------------------------------------
-// Updates
-// ---------------------------------------------------------------------------------------------
-// A version that finished downloading in the background is offered in a dialog attached to the main window
-// (never while the app is locked: it waits for the unlock).
 function promptRestart(version) {
     if (locked) {
         pendingRestartPrompt = version;
@@ -1151,23 +1219,15 @@ function setupUpdater() {
     if (!app.isPackaged) {
         return;
     }
-    // Checked a little after startup so it never competes with loading the chats
     setTimeout(updates.check, 20000);
     setInterval(updates.check, 6 * 60 * 60 * 1000);
 }
 
-// ---------------------------------------------------------------------------------------------
-// Start
-// ---------------------------------------------------------------------------------------------
 function start() {
     config.load();
-    // Must be decided before the app is ready
     if (config.get('disableGpu')) {
         app.disableHardwareAcceleration();
     } else {
-        // Let the graphics card do the painting: GPU rasterization and zero-copy uploads keep the blur and scrolling
-        // off the CPU, and ignoring the driver blocklist keeps acceleration on for older drivers that Chromium would
-        // otherwise switch to software. "Disable hardware acceleration" in the settings turns all of this off.
         app.commandLine.appendSwitch('ignore-gpu-blocklist');
         app.commandLine.appendSwitch('enable-gpu-rasterization');
         app.commandLine.appendSwitch('enable-zero-copy');
@@ -1180,7 +1240,6 @@ function start() {
         openGroupLink(extractGroupLink(argv));
     });
 
-    // Windows opened by the pages never get Node and can only navigate within WhatsApp
     app.on('web-contents-created', function (event, contents) {
         contents.on('will-attach-webview', function (e) { e.preventDefault(); });
         contents.setWindowOpenHandler(function (details) {
@@ -1221,7 +1280,6 @@ function start() {
         applyAutostart();
         startIdleWatcher();
         setupUpdater();
-        // Leaves a trace in the log of whether the graphics card is really in use
         setTimeout(function () {
             var s = app.getGPUFeatureStatus();
             log.info('GPU: composição=' + s.gpu_compositing + ', rasterização=' + s.rasterization + ', canvas=' + s['2d_canvas']);

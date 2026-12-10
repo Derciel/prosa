@@ -12,6 +12,8 @@ Este código também é GPL-3.0: quem receber o instalador tem direito de recebe
 - **Configurações bônus** (aba "Bônus" e botão redondo verde na lateral do WhatsApp): desfoque de privacidade com revelação ao passar o mouse, item por item.
   - Mensagens da conversa (`Ctrl+Alt+B` liga e desliga), lista de conversas, nomes dos contatos, fotos dos contatos e campo de digitação.
   - "Desfocar tudo quando o Prosa perder o foco": ao trocar de janela, a tela inteira fica desfocada.
+  - Desfoque só da prévia da última mensagem, imagem de fundo na conversa (até 4 MB) e opção de manter a lista no lugar ao enviar.
+  - "Copiar diagnóstico": se um desfoque não funcionar, copia a estrutura da página (sem nomes, textos nem números) para ajudar no ajuste.
 - **Janela de configurações com menu lateral**: Geral, Aparência, Privacidade e bloqueio, Bônus, Avançado e Atualizações e sobre. `Ctrl+,` abre, `Ctrl+Shift+B` abre direto nos bônus.
 - **Atualizações visíveis**: *Arquivo > Verificar atualizações* abre a página de atualizações, que mostra verificando, baixando (com barra de progresso), pronta para instalar, sem conexão ou já na versão mais recente.
 - **Bloqueio com senha**: o Prosa abre bloqueado, bloqueia após inatividade (1 a 60 min), ao minimizar/ocultar e ao bloquear o Windows. `Ctrl+L` bloqueia na hora.

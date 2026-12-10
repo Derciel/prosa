@@ -1,6 +1,5 @@
 "use strict";
 
-// Interface strings. Brazilian Portuguese is the main language; English is the fallback.
 const dictionaries = {
     'pt-BR': {
         'menu.file': 'Arquivo',
@@ -95,6 +94,18 @@ const dictionaries = {
         'bn.groupBlur': 'Desfoque de privacidade',
         'bn.blurMessages': 'Mensagens da conversa',
         'bn.blurList': 'Lista de conversas inteira',
+        'bn.blurPreview': 'Só a prévia da última mensagem',
+        'bn.groupChats': 'Conversas',
+        'bn.background': 'Imagem de fundo da conversa',
+        'bn.backgroundHint': 'PNG, JPG, WEBP ou GIF de até 4 MB.',
+        'bn.backgroundInvalid': 'Essa imagem não serve: use PNG, JPG, WEBP ou GIF de até 4 MB.',
+        'bn.keepList': 'Manter a lista no lugar ao enviar',
+        'bn.keepListHint': 'Evita o pulo da lista de conversas quando você envia uma mensagem.',
+        'bn.diagnostic': 'Algum desfoque não funcionou?',
+        'bn.diagnosticHint': 'Abra uma conversa e copie o diagnóstico. Ele não leva nomes, mensagens nem números.',
+        'bn.diagnosticButton': 'Copiar diagnóstico',
+        'bn.diagnosticDone': 'Diagnóstico copiado. Cole na mensagem para o criador.',
+        'bn.diagnosticFail': 'Não foi possível gerar o diagnóstico.',
         'bn.blurNames': 'Nomes dos contatos',
         'bn.blurPhotos': 'Fotos dos contatos',
         'bn.blurComposer': 'Campo de digitação',
@@ -252,6 +263,18 @@ const dictionaries = {
         'bn.groupBlur': 'Privacy blur',
         'bn.blurMessages': 'Conversation messages',
         'bn.blurList': 'The whole chat list',
+        'bn.blurPreview': 'Only the last message preview',
+        'bn.groupChats': 'Conversations',
+        'bn.background': 'Conversation background image',
+        'bn.backgroundHint': 'PNG, JPG, WEBP or GIF up to 4 MB.',
+        'bn.backgroundInvalid': 'That image cannot be used: pick a PNG, JPG, WEBP or GIF up to 4 MB.',
+        'bn.keepList': 'Keep the list in place when sending',
+        'bn.keepListHint': 'Stops the chat list from jumping when you send a message.',
+        'bn.diagnostic': 'Did a blur not work?',
+        'bn.diagnosticHint': 'Open a conversation and copy the report. It carries no names, messages or numbers.',
+        'bn.diagnosticButton': 'Copy report',
+        'bn.diagnosticDone': 'Report copied. Paste it in a message to the author.',
+        'bn.diagnosticFail': 'The report could not be created.',
         'bn.blurNames': 'Contact names',
         'bn.blurPhotos': 'Contact photos',
         'bn.blurComposer': 'Typing field',
@@ -320,7 +343,6 @@ const dictionaries = {
 
 let current = 'pt-BR';
 
-// "auto" follows the Windows language: any Portuguese variant maps to pt-BR, everything else to English
 function resolveLanguage(setting, systemLocale) {
     if (setting === 'pt-BR' || setting === 'en') {
         return setting;

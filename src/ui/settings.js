@@ -4,16 +4,16 @@
     var $ = window.prosaUi.$;
     var message = window.prosaUi.message;
 
-    var checkboxes = ['blurMessages', 'blurList', 'blurNames', 'blurPhotos', 'blurComposer', 'blurOnBlur', 'bonusButton',
+    var checkboxes = ['blurMessages', 'blurList', 'blurPreview', 'keepListPosition', 'blurNames', 'blurPhotos', 'blurComposer', 'blurOnBlur', 'bonusButton',
         'quietMode', 'lockEnabled', 'lockOnHide', 'trayIcon', 'startMinimized', 'autostart', 'autoHideMenuBar',
         'disableGpu', 'globalShortcut', 'useProxy'];
     var selects = ['fontSize', 'language', 'lockAfterMinutes'];
     var texts = ['httpProxy', 'httpsProxy'];
     var customCss = '';
+    var chatBackground = '';
     var hasPassword = false;
     var messageTimer = null;
 
-    // ---- Navigation --------------------------------------------------------------------------
     function showTab(name) {
         var found = false;
         document.querySelectorAll('.page').forEach(function (page) {
@@ -27,13 +27,11 @@
         document.querySelectorAll('.nav').forEach(function (nav) {
             nav.classList.toggle('active', nav.dataset.tab === name);
         });
-        // Nothing to save on the updates page
         $('foot').classList.toggle('no-save', name === 'about');
         $('message').textContent = '';
         document.querySelector('.pages').scrollTop = 0;
     }
 
-    // ---- Footer message ----------------------------------------------------------------------
     function say(text, isError) {
         var el = $('message');
         el.textContent = text;
@@ -44,10 +42,8 @@
         }
     }
 
-    // ---- Settings form -----------------------------------------------------------------------
     function refreshLockFields() {
         $('lockFields').classList.toggle('hidden', !$('lockEnabled').checked);
-        // The current password is only asked when a password already exists
         $('lockCurrentWrap').classList.toggle('hidden', !hasPassword);
     }
 
@@ -62,6 +58,11 @@
         $('cssName').title = customCss;
     }
 
+    function refreshBackgroundName() {
+        $('backgroundName').textContent = chatBackground ? chatBackground.split(/[\\/]/).pop() : window.prosa.strings['ap.none'];
+        $('backgroundName').title = chatBackground;
+    }
+
     function fillForm(current) {
         hasPassword = current.hasPassword;
         checkboxes.forEach(function (id) { $(id).checked = current[id] === true; });
@@ -69,6 +70,8 @@
         texts.forEach(function (id) { $(id).value = current[id] || ''; });
         customCss = current.customCss || '';
         refreshCssName();
+        chatBackground = current.chatBackground || '';
+        refreshBackgroundName();
         refreshLockFields();
         refreshProxyFields();
     }
@@ -80,6 +83,7 @@
         texts.forEach(function (id) { values[id] = $(id).value.trim(); });
         values.lockAfterMinutes = parseInt(values.lockAfterMinutes, 10) || 0;
         values.customCss = customCss;
+        values.chatBackground = chatBackground;
 
         var result = await window.prosa.saveSettings({
             values: values,
@@ -95,14 +99,12 @@
             say(window.prosa.strings['settings.saved'], false);
             return;
         }
-        // The lock fields live on the privacy page: take the person there when the problem is theirs
         if (result && /^err\.pw/.test(result.error)) {
             showTab('privacy');
         }
         say(message((result && result.error) || 'err.generic', result && result.vars), true);
     }
 
-    // ---- Updates -----------------------------------------------------------------------------
     function renderUpdate(s) {
         var card = $('updateCard');
         card.dataset.state = s.status;
@@ -133,11 +135,9 @@
         $('updateInstall').classList.toggle('hidden', s.status !== 'downloaded');
         $('updateProgress').classList.toggle('hidden', s.status !== 'downloading' && s.status !== 'downloaded');
         $('updateBar').style.width = (s.status === 'downloaded' ? 100 : s.percent) + '%';
-        // A dot on the menu entry when a new version is on its way or ready
         $('updateDot').classList.toggle('hidden', s.status !== 'downloading' && s.status !== 'downloaded');
     }
 
-    // ---- Start -------------------------------------------------------------------------------
     async function init() {
         document.querySelectorAll('.nav').forEach(function (nav) {
             nav.addEventListener('click', function () { showTab(nav.dataset.tab); });
@@ -162,6 +162,26 @@
         $('cssClear').addEventListener('click', function () {
             customCss = '';
             refreshCssName();
+        });
+        $('backgroundChoose').addEventListener('click', async function () {
+            var picked = await window.prosa.pickImage();
+            if (!picked) {
+                return;
+            }
+            if (picked.error) {
+                say(message('bn.backgroundInvalid'), true);
+                return;
+            }
+            chatBackground = picked.path;
+            refreshBackgroundName();
+        });
+        $('backgroundClear').addEventListener('click', function () {
+            chatBackground = '';
+            refreshBackgroundName();
+        });
+        $('diagnostic').addEventListener('click', async function () {
+            var copied = await window.prosa.copyDiagnostic();
+            say(message(copied ? 'bn.diagnosticDone' : 'bn.diagnosticFail'), !copied);
         });
         $('save').addEventListener('click', saveSettings);
         $('close').addEventListener('click', function () { window.prosa.close(); });

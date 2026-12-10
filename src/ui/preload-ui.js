@@ -1,7 +1,5 @@
 "use strict";
 
-// Bridge between the local windows (settings, lock) and the main process.
-// The pages run sandboxed with no Node access: this is the only thing they can call.
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('prosa', {
@@ -9,6 +7,8 @@ contextBridge.exposeInMainWorld('prosa', {
     getSettings: () => ipcRenderer.invoke('settings:get'),
     saveSettings: (payload) => ipcRenderer.invoke('settings:save', payload),
     pickCss: () => ipcRenderer.invoke('settings:pick-css'),
+    pickImage: () => ipcRenderer.invoke('settings:pick-image'),
+    copyDiagnostic: () => ipcRenderer.invoke('settings:diagnostic'),
     close: () => ipcRenderer.send('ui:close'),
     info: () => ipcRenderer.invoke('ui:info'),
     openSource: () => ipcRenderer.send('ui:open-source'),

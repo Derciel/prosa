@@ -3,10 +3,6 @@
 const { app } = require('electron');
 const log = require('electron-log/main');
 
-// One place that knows where the update check stands. The settings window shows this state live,
-// so "Check for updates" always gives visible feedback instead of an easy-to-miss dialog.
-//
-// status: idle | checking | downloading | downloaded | none | error | dev
 let updater = null;
 let state = {
     status: app.isPackaged ? 'idle' : 'dev',
@@ -39,7 +35,6 @@ function friendlyError(error) {
         ? 'network' : 'other';
 }
 
-// callbacks.onDownloaded runs once a new version is ready to install
 function init(callbacks) {
     if (!app.isPackaged) {
         return;
@@ -82,23 +77,19 @@ function check() {
     if (!updater) {
         return;
     }
-    // A check or download already running must not be started twice
     if (state.status === 'checking' || state.status === 'downloading') {
         return;
     }
-    // A new version that is already downloaded stays as it is
     if (state.status === 'downloaded') {
         return;
     }
     updater.checkForUpdates().catch(function (e) {
-        // The 'error' event already updated the state; this only keeps the rejection from being unhandled
         log.warn('Erro ao verificar atualizações: ' + e);
     });
 }
 
 function install() {
     if (updater && state.status === 'downloaded') {
-        // Silent install, then Prosa starts again by itself
         updater.quitAndInstall(true, true);
     }
 }

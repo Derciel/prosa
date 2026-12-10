@@ -1,6 +1,5 @@
 "use strict";
 
-// Helpers shared by the local pages (settings, lock)
 (function () {
     var strings = window.prosa.strings;
 
@@ -8,7 +7,6 @@
         return document.getElementById(id);
     }
 
-    // Fills {name} placeholders
     function message(key, vars) {
         var text = strings[key] || key;
         Object.keys(vars || {}).forEach(function (name) {

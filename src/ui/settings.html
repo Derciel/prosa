@@ -50,7 +50,6 @@
     <main class="content">
       <div class="pages">
 
-        <!-- Geral -->
         <section class="page" data-page="general">
           <header class="page-head"><h1 data-i18n="gen.title"></h1><p data-i18n="gen.desc"></p></header>
           <div class="card">
@@ -89,7 +88,6 @@
           </div>
         </section>
 
-        <!-- Aparência -->
         <section class="page hidden" data-page="appearance">
           <header class="page-head"><h1 data-i18n="ap.title"></h1><p data-i18n="ap.desc"></p></header>
           <div class="card">
@@ -113,7 +111,6 @@
           </div>
         </section>
 
-        <!-- Privacidade e bloqueio -->
         <section class="page hidden" data-page="privacy">
           <header class="page-head"><h1 data-i18n="pv.title"></h1><p data-i18n="pv.desc"></p></header>
           <div class="card">
@@ -151,7 +148,6 @@
           </div>
         </section>
 
-        <!-- Bônus -->
         <section class="page hidden" data-page="bonus">
           <header class="page-head"><h1 data-i18n="bn.title"></h1><p data-i18n="bn.desc"></p></header>
           <h2 class="group" data-i18n="bn.groupBlur"></h2>
@@ -163,6 +159,10 @@
             <label class="row">
               <span class="txt"><b data-i18n="bn.blurList"></b></span>
               <span class="switch"><input type="checkbox" id="blurList"><i></i></span>
+            </label>
+            <label class="row">
+              <span class="txt"><b data-i18n="bn.blurPreview"></b></span>
+              <span class="switch"><input type="checkbox" id="blurPreview"><i></i></span>
             </label>
             <label class="row">
               <span class="txt"><b data-i18n="bn.blurNames"></b></span>
@@ -181,6 +181,21 @@
               <span class="switch"><input type="checkbox" id="blurOnBlur"><i></i></span>
             </label>
           </div>
+          <h2 class="group" data-i18n="bn.groupChats"></h2>
+          <div class="card">
+            <div class="row">
+              <span class="txt"><b data-i18n="bn.background"></b><small data-i18n="bn.backgroundHint"></small></span>
+              <span class="file">
+                <span class="file-name" id="backgroundName"></span>
+                <button type="button" class="btn ghost" id="backgroundChoose" data-i18n="ap.choose"></button>
+                <button type="button" class="btn ghost" id="backgroundClear" data-i18n="ap.remove"></button>
+              </span>
+            </div>
+            <label class="row">
+              <span class="txt"><b data-i18n="bn.keepList"></b><small data-i18n="bn.keepListHint"></small></span>
+              <span class="switch"><input type="checkbox" id="keepListPosition"><i></i></span>
+            </label>
+          </div>
           <h2 class="group" data-i18n="bn.groupButton"></h2>
           <div class="card">
             <label class="row">
@@ -189,9 +204,14 @@
             </label>
           </div>
           <p class="hint" data-i18n="bn.note"></p>
+          <div class="card">
+            <div class="row">
+              <span class="txt"><b data-i18n="bn.diagnostic"></b><small data-i18n="bn.diagnosticHint"></small></span>
+              <button type="button" class="btn ghost" id="diagnostic" data-i18n="bn.diagnosticButton"></button>
+            </div>
+          </div>
         </section>
 
-        <!-- Avançado -->
         <section class="page hidden" data-page="advanced">
           <header class="page-head"><h1 data-i18n="adv.title"></h1><p data-i18n="adv.desc"></p></header>
           <h2 class="group" data-i18n="adv.groupPerf"></h2>
@@ -216,7 +236,6 @@
           </div>
         </section>
 
-        <!-- Atualizações e sobre -->
         <section class="page hidden" data-page="about">
           <header class="page-head"><h1 data-i18n="ab.title"></h1><p data-i18n="ab.desc"></p></header>
           <div class="card update" id="updateCard" data-state="idle">

@@ -88,7 +88,6 @@ button.link:hover { background: none; color: var(--text); }
 .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }
 .hidden { display: none !important; }
 
-/* lock screen */
 body.lock {
     display: flex;
     min-height: 100vh;

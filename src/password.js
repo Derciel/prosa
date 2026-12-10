@@ -2,7 +2,6 @@
 
 const crypto = require('crypto');
 
-// Passwords are never stored: only a scrypt hash with a random salt
 function hash(password) {
     const salt = crypto.randomBytes(16);
     const derived = crypto.scryptSync(String(password), salt, 32);
@@ -18,7 +17,6 @@ function verify(password, hashHex, saltHex) {
     return crypto.timingSafeEqual(derived, expected);
 }
 
-// Failed attempts are slowed down: 5 wrong passwords in a row lock the prompt for 30 seconds
 function createThrottle() {
     let failures = 0;
     let blockedUntil = 0;
