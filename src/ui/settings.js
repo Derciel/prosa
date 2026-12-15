@@ -5,7 +5,7 @@
     var message = window.prosaUi.message;
 
     var checkboxes = ['blurMessages', 'blurList', 'blurPreview', 'keepListPosition', 'blurNames', 'blurPhotos', 'blurComposer', 'blurOnBlur', 'bonusButton',
-        'quietMode', 'lockEnabled', 'lockOnHide', 'trayIcon', 'startMinimized', 'autostart', 'autoHideMenuBar',
+        'quietMode', 'muteSounds', 'lockEnabled', 'lockOnHide', 'trayIcon', 'startMinimized', 'autostart', 'autoHideMenuBar',
         'disableGpu', 'globalShortcut', 'useProxy'];
     var selects = ['fontSize', 'language', 'lockAfterMinutes'];
     var texts = ['httpProxy', 'httpsProxy'];
@@ -65,6 +65,10 @@
 
     function fillForm(current) {
         hasPassword = current.hasPassword;
+        var until = current.muteMode !== 'always' && current.muteUntil > Date.now() ? new Date(current.muteUntil) : null;
+        $('muteStatus').textContent = until
+            ? message('gen.mutedUntil', { t: until.toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) })
+            : '';
         checkboxes.forEach(function (id) { $(id).checked = current[id] === true; });
         selects.forEach(function (id) { $(id).value = String(current[id]); });
         texts.forEach(function (id) { $(id).value = current[id] || ''; });

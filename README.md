@@ -21,7 +21,8 @@ Este código também é GPL-3.0: quem receber o instalador tem direito de recebe
   - 5 erros seguidos travam a tentativa por 30 segundos.
   - Bloqueado, as notificações ficam desligadas e a janela fica preta em capturas e miniaturas.
   - "Esqueci a senha" apaga os dados locais (inclusive a sessão do WhatsApp) e remove o bloqueio.
-- Modo silencioso, ícone na bandeja com indicador de mensagens novas, início minimizado, início com o Windows, tamanho do texto, CSS personalizado, proxy.
+- **Silenciar notificações** por 1 hora, 8 horas, até amanhã às 8h ou até reativar, pelo menu Exibir, pela bandeja ou pelas configurações. Dá para silenciar também os sons do WhatsApp.
+- Ícone na bandeja com indicador de mensagens novas, início minimizado, início com o Windows, tamanho do texto, CSS personalizado, proxy.
 - Atualização automática (veja abaixo).
 - Electron atual, sem dependências de CDN: as telas de configuração funcionam offline.
 

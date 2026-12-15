@@ -214,6 +214,7 @@ let lockWindow = null;
 let settingsWindow = null;
 let tray = null;
 let pendingRestartPrompt = '';
+let muteTimer = null;
 let locked = false;
 let quitting = false;
 let hasUnread = false;
@@ -236,6 +237,67 @@ function extractGroupLink(args) {
 
 function alive(win) {
     return win && !win.isDestroyed();
+}
+
+function isMuted() {
+    return config.get('quietMode') === true || config.get('muteUntil') > Date.now();
+}
+
+function currentMuteMode() {
+    if (config.get('quietMode') === true) {
+        return 'always';
+    }
+    return config.get('muteUntil') > Date.now() ? config.get('muteMode') : 'off';
+}
+
+function tomorrowMorning() {
+    var morning = new Date();
+    morning.setDate(morning.getDate() + 1);
+    morning.setHours(8, 0, 0, 0);
+    return morning.getTime();
+}
+
+function setMute(mode) {
+    var hour = 60 * 60 * 1000;
+    var until = { '1h': Date.now() + hour, '8h': Date.now() + 8 * hour, tomorrow: tomorrowMorning() }[mode] || 0;
+    config.set('quietMode', mode === 'always');
+    config.set('muteMode', mode);
+    config.set('muteUntil', until);
+    config.write();
+    applyMute();
+}
+
+function applyMute() {
+    clearTimeout(muteTimer);
+    var left = config.get('muteUntil') - Date.now();
+    if (left > 0) {
+        muteTimer = setTimeout(applyMute, Math.min(left + 500, 2147483000));
+    }
+    if (alive(mainWindow)) {
+        mainWindow.webContents.setAudioMuted(isMuted() && config.get('muteSounds') === true);
+    }
+    if (tray) {
+        tray.setToolTip(isMuted() ? t('mute.tooltip') : 'Prosa');
+    }
+    buildMenu();
+    updateTrayMenu();
+}
+
+function muteItems(withShortcut) {
+    var mode = currentMuteMode();
+    var choices = [['off', 'mute.off'], ['1h', 'mute.1h'], ['8h', 'mute.8h'], ['tomorrow', 'mute.tomorrow'], ['always', 'mute.always']];
+    return choices.map(function (choice) {
+        var item = {
+            label: t(choice[1]),
+            type: 'radio',
+            checked: mode === choice[0],
+            click: function () { setMute(choice[0] === 'always' && mode === 'always' ? 'off' : choice[0]); }
+        };
+        if (withShortcut && choice[0] === 'always') {
+            item.accelerator = 'CmdOrCtrl+Alt+Q';
+        }
+        return item;
+    });
 }
 
 function isWhatsAppHost(url) {
@@ -386,7 +448,7 @@ function updateBadge(title) {
     var match = title.match(/\((\d+)\)/);
     var count = match ? parseInt(match[1], 10) : 0;
     if (count > 0) {
-        if (!mainWindow.isFocused() && !config.get('quietMode') && !locked) {
+        if (!mainWindow.isFocused() && !isMuted() && !locked) {
             mainWindow.flashFrame(true);
         }
         var name = count > 9 ? 0 : count;
@@ -579,7 +641,7 @@ function setupSession() {
         if (!isWhatsAppHost(origin)) {
             return false;
         }
-        if (permission === 'notifications' && (config.get('quietMode') || locked)) {
+        if (permission === 'notifications' && (isMuted() || locked)) {
             return false;
         }
         return true;
@@ -635,6 +697,7 @@ function updateTrayMenu() {
             click: function () { if (visible) { mainWindow.hide(); } else { showMain(); } }
         },
         { label: t('tray.lock'), click: lockOrConfigure },
+        { label: t('mute.title'), submenu: muteItems(false) },
         { type: 'separator' },
         { label: t('tray.quit'), click: function () { app.quit(); } }
     ]));
@@ -651,7 +714,7 @@ function createTray() {
         tray = null;
         return;
     }
-    tray.setToolTip('Prosa');
+    tray.setToolTip(isMuted() ? t('mute.tooltip') : 'Prosa');
     tray.on('click', showMain);
     updateTrayMenu();
 }
@@ -864,7 +927,7 @@ function openSettings(tab) {
 }
 
 var BOOLEAN_KEYS = ['blurMessages', 'blurList', 'blurPreview', 'keepListPosition', 'blurNames', 'blurPhotos', 'blurComposer', 'blurOnBlur', 'bonusButton',
-    'quietMode', 'lockEnabled', 'lockOnHide', 'trayIcon', 'startMinimized', 'autostart', 'autoHideMenuBar',
+    'quietMode', 'muteSounds', 'lockEnabled', 'lockOnHide', 'trayIcon', 'startMinimized', 'autostart', 'autoHideMenuBar',
     'disableGpu', 'globalShortcut', 'useProxy'];
 var PROXY_RE = /^[A-Za-z0-9._\-:\[\]@]{0,200}$/;
 
@@ -1037,6 +1100,12 @@ ipcMain.handle('settings:save', function (event, payload) {
 
     var reloadNeeded = clean.customCss !== config.get('customCss');
     Object.keys(clean).forEach(function (key) { config.set(key, clean[key]); });
+    if (clean.quietMode) {
+        config.set('muteMode', 'always');
+        config.set('muteUntil', 0);
+    } else if (config.get('muteMode') === 'always') {
+        config.set('muteMode', 'off');
+    }
     if (newHash) {
         config.set('lockHash', newHash.hash);
         config.set('lockSalt', newHash.salt);
@@ -1068,6 +1137,7 @@ function applySettings(reloadNeeded) {
     applyProxy();
     applyAutostart();
     registerGlobalShortcut();
+    applyMute();
 }
 
 function applyAutostart() {
@@ -1158,16 +1228,7 @@ function buildMenu() {
                         applyPageStyles(false);
                     }
                 },
-                {
-                    label: t('menu.quiet'),
-                    type: 'checkbox',
-                    accelerator: 'CmdOrCtrl+Alt+Q',
-                    checked: config.get('quietMode') === true,
-                    click: function (item) {
-                        config.set('quietMode', item.checked);
-                        config.write();
-                    }
-                },
+                { label: t('mute.title'), submenu: muteItems(true) },
                 { type: 'separator' },
                 { label: t('menu.lockNow'), accelerator: 'CmdOrCtrl+L', click: lockOrConfigure },
                 { type: 'separator' },
@@ -1273,6 +1334,7 @@ function start() {
             createTray();
         }
         createMainWindow();
+        applyMute();
         if (lockConfigured()) {
             lockApp();
         }
